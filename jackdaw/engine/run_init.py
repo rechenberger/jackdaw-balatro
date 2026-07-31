@@ -24,6 +24,7 @@ from jackdaw.engine.back import Back
 from jackdaw.engine.challenges import apply_challenge
 from jackdaw.engine.data.prototypes import BLINDS
 from jackdaw.engine.hand_levels import HandLevels
+from jackdaw.engine.profile import Profile, apply_profile_to_game_state
 from jackdaw.engine.rng import PseudoRandom
 from jackdaw.engine.round_lifecycle import reset_round_targets
 from jackdaw.engine.stakes import apply_stake_modifiers
@@ -186,6 +187,7 @@ def initialize_run(
     seed: str,
     *,
     challenge: dict[str, Any] | None = None,
+    profile: Profile | None = None,
 ) -> dict[str, Any]:
     """Initialize a complete run state.
 
@@ -210,6 +212,12 @@ def initialize_run(
     # 1. Create base game_state
     # -----------------------------------------------------------------------
     gs = init_game_object()
+
+    # Profile discovery gates deterministic pools such as edition tags.  It
+    # must be present before the first ante's voucher/tags are generated;
+    # applying it after initialize_run has already consumed the wrong pool.
+    if profile is not None:
+        apply_profile_to_game_state(profile, gs)
 
     # -----------------------------------------------------------------------
     # 2. Set stake

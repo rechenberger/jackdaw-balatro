@@ -108,6 +108,20 @@ class TestAssignAnteBlindsKnownSeed:
         result = assign_ante_blinds(1, rng, {})
         assert result["blind_choices"]["Boss"] == "bl_hook"
 
+    def test_profile_discovery_is_forwarded_to_later_ante_tag_pool(self, monkeypatch):
+        discovered = {"e_foil"}
+        seen: list[set[str] | None] = []
+
+        def pick_tag(pool_type, rng, ante, **kwargs):
+            assert pool_type == "Tag"
+            seen.append(kwargs.get("discovered"))
+            return "tag_foil"
+
+        monkeypatch.setattr("jackdaw.engine.pools.pick_card_from_pool", pick_tag)
+        assign_ante_blinds(2, PseudoRandom("PROFILE_TAGS"), {"discovered": discovered})
+
+        assert seen == [discovered, discovered]
+
 
 _MIN_ANTE_2_TAGS: frozenset[str] = frozenset(
     k for k, v in TAGS.items() if v.min_ante is not None and v.min_ante > 1

@@ -11,9 +11,7 @@ from typing import Any
 from jackdaw.engine.challenges import CHALLENGES
 from jackdaw.engine.data.prototypes import BLINDS, TAGS
 from jackdaw.engine.pools import UNAVAILABLE, get_current_pool
-from jackdaw.engine.profile import (
-    fresh_profile,
-)
+from jackdaw.engine.profile import Profile, fresh_profile
 from jackdaw.engine.rng import PseudoRandom
 from jackdaw.engine.run_init import get_starting_params, init_game_object, initialize_run
 from jackdaw.engine.stakes import DEFAULT_STARTING_PARAMS, apply_stake_modifiers
@@ -135,6 +133,17 @@ class TestRedDeckStake1:
         assert tags == {"Small": "tag_economy", "Big": "tag_investment"}
         assert tags["Small"] in TAGS
         assert tags["Big"] in TAGS
+
+
+class TestProfileBeforeInitialPools:
+    def test_discovery_gates_first_ante_tags(self):
+        profile = Profile(discovered={"e_foil"}, unlocked=set())
+        gs = initialize_run("b_red", 2, "N7RSHXU6", profile=profile)
+
+        assert gs["round_resets"]["blind_tags"] == {
+            "Small": "tag_boss",
+            "Big": "tag_boss",
+        }
 
 
 # ---------------------------------------------------------------------------

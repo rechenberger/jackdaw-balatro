@@ -471,6 +471,7 @@ def assign_ante_blinds(
     bosses_used: dict[str, int] = game_state.setdefault("bosses_used", {})
     used_vouchers: set[str] = set(game_state.get("used_vouchers", []))
     used_v_dict: dict[str, bool] = {k: True for k in used_vouchers}
+    discovered: set[str] | None = game_state.get("discovered")
 
     # RNG call order must match Lua exactly:
     #   1. get_next_voucher_key() — state_events.lua:263 (boss defeat)
@@ -493,8 +494,16 @@ def assign_ante_blinds(
     )
 
     # 2-3. Tags (Small then Big)
-    small = pick_card_from_pool("Tag", rng, ante, used_vouchers=used_vouchers)
-    big = pick_card_from_pool("Tag", rng, ante, used_vouchers=used_vouchers)
+    small = pick_card_from_pool(
+        "Tag", rng, ante,
+        used_vouchers=used_vouchers,
+        discovered=discovered,
+    )
+    big = pick_card_from_pool(
+        "Tag", rng, ante,
+        used_vouchers=used_vouchers,
+        discovered=discovered,
+    )
 
     # 4. Boss
     boss = get_new_boss(ante, bosses_used, rng)
