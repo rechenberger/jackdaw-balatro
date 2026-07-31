@@ -30,7 +30,7 @@ from jackdaw.engine.actions import (
     get_legal_actions,
 )
 from jackdaw.engine.card import Card
-from jackdaw.engine.game import IllegalActionError, step
+from jackdaw.engine.game import IllegalActionError, _close_pack, step
 from jackdaw.engine.run_init import initialize_run
 
 # ---------------------------------------------------------------------------
@@ -464,6 +464,21 @@ class TestLegalPackOpening:
         picks = [a for a in actions if isinstance(a, PickPackCard)]
         assert len(picks) == 3
         assert any(isinstance(a, SkipPack) for a in actions)
+
+    def test_close_returns_pack_cards_using_current_hand_order(self):
+        first, second, third, deck_card = (Card() for _ in range(4))
+        gs = {
+            "phase": GamePhase.PACK_OPENING,
+            "shop_return_phase": GamePhase.BLIND_SELECT,
+            "pack_cards": [],
+            "pack_choices_remaining": 0,
+            "pack_hand": [first, second, third],
+            "hand": [third, first, second],
+            "deck": [deck_card],
+        }
+        _close_pack(gs)
+        assert gs["deck"] == [second, first, third, deck_card]
+        assert gs["hand"] == []
 
 
 class TestLegalRoundEval:

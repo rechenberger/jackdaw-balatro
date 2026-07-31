@@ -2399,13 +2399,14 @@ def _close_pack(gs: dict[str, Any]) -> None:
     if pack_hand:
         deck: list = gs.setdefault("deck", [])
         hand: list = gs.get("hand", [])
-        hand_set = set(id(c) for c in hand)
+        pack_ids = set(id(c) for c in pack_hand)
         # Only return cards that are still in the hand (not destroyed)
-        surviving = [c for c in pack_hand if id(c) in hand_set]
+        # and preserve the hand's current sort order. Lua repeatedly removes
+        # the first hand card and emplaces it at the front of the deck.
+        surviving = [c for c in hand if id(c) in pack_ids]
         deck[:0] = list(reversed(surviving))
         # Remove only the pack_hand cards from hand, preserving any
         # cards that were there before the pack opened.
-        pack_ids = set(id(c) for c in pack_hand)
         gs["hand"] = [c for c in hand if id(c) not in pack_ids]
         gs["pack_hand"] = []
 

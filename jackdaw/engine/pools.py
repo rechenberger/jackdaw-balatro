@@ -185,6 +185,10 @@ def check_soul_chance(
     rng: PseudoRandom,
     ante: int,
     soulable: bool = True,
+    *,
+    banned_keys: set[str] | dict[str, bool] | None = None,
+    used_jokers: set[str] | dict[str, bool] | None = None,
+    has_showman: bool = False,
 ) -> str | None:
     """Check for a forced Soul or Black Hole card (0.3% chance per roll).
 
@@ -194,7 +198,7 @@ def check_soul_chance(
     The roll key is ``'soul_' + pool_type + str(ante)`` (advances the named
     stream via :meth:`~PseudoRandom.random`).
 
-    * **Joker** — one roll; hit → ``'c_soul'``
+    * **Tarot / Tarot_Planet** — one roll; hit → ``'c_soul'``
     * **Planet** — one roll; hit → ``'c_black_hole'``
     * **Spectral** — *two* rolls on the same stream key; first hit → ``'c_soul'``,
       second hit → ``'c_black_hole'``
@@ -221,21 +225,29 @@ def check_soul_chance(
         return None
 
     roll_key = "soul_" + pool_type + str(ante)
+    banned = banned_keys or {}
+    used = used_jokers or {}
+    soul_available = "c_soul" not in banned and (
+        "c_soul" not in used or has_showman
+    )
+    black_hole_available = "c_black_hole" not in banned and (
+        "c_black_hole" not in used or has_showman
+    )
 
-    if pool_type == "Joker":
+    if pool_type in {"Tarot", "Tarot_Planet"} and soul_available:
         if rng.random(roll_key) > _SOUL_THRESHOLD:
             return "c_soul"
         return None
 
-    if pool_type == "Planet":
+    if pool_type == "Planet" and black_hole_available:
         if rng.random(roll_key) > _SOUL_THRESHOLD:
             return "c_black_hole"
         return None
 
     if pool_type == "Spectral":
-        if rng.random(roll_key) > _SOUL_THRESHOLD:
+        if soul_available and rng.random(roll_key) > _SOUL_THRESHOLD:
             return "c_soul"
-        if rng.random(roll_key) > _SOUL_THRESHOLD:
+        if black_hole_available and rng.random(roll_key) > _SOUL_THRESHOLD:
             return "c_black_hole"
         return None
 

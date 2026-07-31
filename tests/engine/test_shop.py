@@ -584,5 +584,25 @@ class _ScriptedRNG:
 class TestCheckSoulChanceThreshold:
     """Boundary tests using a scripted RNG stub."""
 
-    def test_joker_hit_at_boundary(self):
-        assert check_soul_chance("Joker", _ScriptedRNG(0.9971), 1) == "c_soul"
+    def test_tarot_hit_at_boundary(self):
+        assert check_soul_chance("Tarot", _ScriptedRNG(0.9971), 1) == "c_soul"
+
+    def test_joker_does_not_roll_for_soul(self):
+        assert check_soul_chance("Joker", _ScriptedRNG(), 1) is None
+
+    def test_used_soul_does_not_consume_spectral_roll(self):
+        assert check_soul_chance(
+            "Spectral",
+            _ScriptedRNG(0.9971),
+            1,
+            used_jokers={"c_soul": True},
+        ) == "c_black_hole"
+
+    def test_showman_allows_used_soul(self):
+        assert check_soul_chance(
+            "Tarot",
+            _ScriptedRNG(0.9971),
+            1,
+            used_jokers={"c_soul": True},
+            has_showman=True,
+        ) == "c_soul"
