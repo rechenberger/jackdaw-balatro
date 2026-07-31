@@ -1502,8 +1502,10 @@ def _round_won(gs: dict[str, Any]) -> None:
         joker_count=len(jokers),
     )
     eor = on_end_of_round(jokers, game_snap, rng)
-    # Apply joker end-of-round dollars
-    gs["dollars"] = gs.get("dollars", 0) + eor.get("dollars_earned", 0)
+    # Dollar-bonus jokers are rows on Balatro's cash-out screen.  Their
+    # payout belongs in ``round_earnings`` below and is applied by
+    # ``_handle_cash_out``; applying it here would both expose the money too
+    # early during ROUND_EVAL and pay it twice at cash-out.
     # Remove self-destructed jokers (Popcorn, Turtle Bean, etc.)
     for removed_joker in eor.get("jokers_removed", []):
         if removed_joker in jokers:

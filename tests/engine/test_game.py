@@ -141,6 +141,26 @@ class TestPlayHand:
         step(gs, PlayHand(card_indices=(0, 1, 2, 3, 4)))
         assert gs["phase"] == GamePhase.ROUND_EVAL
 
+    def test_golden_joker_pays_once_at_cash_out(self):
+        gs = self._setup_playing("GOLDEN_CASH_OUT")
+        golden = _joker_card("j_golden")
+        golden.ability["extra"] = 4
+        gs["jokers"].append(golden)
+        gs["dollars"] = 1
+        gs["blind"].chips = 1
+
+        step(gs, PlayHand(card_indices=(0, 1, 2, 3, 4)))
+
+        assert gs["phase"] == GamePhase.ROUND_EVAL
+        assert gs["dollars"] == 1
+        assert gs["round_earnings"].joker_dollars == 4
+        assert gs["round_earnings"].interest == 0
+        expected = 1 + gs["round_earnings"].total
+
+        step(gs, CashOut())
+
+        assert gs["dollars"] == expected
+
     def test_game_over_when_no_hands_and_not_beaten(self):
         gs = self._setup_playing()
         gs["current_round"]["hands_left"] = 1
