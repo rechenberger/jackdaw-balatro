@@ -1671,6 +1671,14 @@ def _round_won(gs: dict[str, Any]) -> None:
         gs["blind_on_deck"] = "Boss"
     elif blind_on_deck == "Boss":
         # Boss beaten — check win, advance ante
+        # Balatro clears this exact per-card flag when a Boss is defeated
+        # (state_events.lua), before the next ante can create The Pillar.
+        # Keeping it forever makes The Pillar debuff cards played in older
+        # antes and can change whether a hand is lethal.
+        for card in deck:
+            ability = getattr(card, "ability", None)
+            if isinstance(ability, dict):
+                ability.pop("played_this_ante", None)
         if rr["ante"] >= gs.get("win_ante", 8):
             gs["won"] = True
         _advance_ante(gs)
@@ -2099,9 +2107,18 @@ def _apply_consumable_result(
             if copy_source is not None:
                 new_card = _copy.deepcopy(copy_source)
                 new_card.sort_id = _next_sort_id()
-                if gs.get("phase") == GamePhase.SELECTING_HAND:
+                phase = gs.get("phase")
+                if phase in (GamePhase.SELECTING_HAND, GamePhase.PACK_OPENING):
                     gs.setdefault("hand", []).append(new_card)
-                    _sort_hand_desc(gs.get("hand", []))
+                    if phase == GamePhase.SELECTING_HAND:
+                        _sort_hand_desc(gs.get("hand", []))
+                    else:
+                        # Pack cleanup must return Cryptid copies along with
+                        # the dealt targeting hand.  Lua appends the copies to
+                        # G.hand, then draw_from_hand_to_deck repeatedly
+                        # emplaces the first card at the deck front.  The
+                        # copies therefore become the first deck cards.
+                        gs.setdefault("pack_hand", []).append(new_card)
                 else:
                     deck_list.append(new_card)
                 continue

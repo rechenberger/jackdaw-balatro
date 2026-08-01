@@ -141,6 +141,27 @@ class TestPlayHand:
         step(gs, PlayHand(card_indices=(0, 1, 2, 3, 4)))
         assert gs["phase"] == GamePhase.ROUND_EVAL
 
+    def test_boss_win_clears_played_this_ante_from_every_playing_card(self):
+        gs = _init_gs("BOSS_PLAYED_THIS_ANTE")
+        gs["blind_on_deck"] = "Boss"
+        gs["round_resets"]["blind_states"] = {
+            "Small": "Defeated",
+            "Big": "Defeated",
+            "Boss": "Select",
+        }
+        step(gs, SelectBlind())
+        for card in gs["deck"] + gs["hand"]:
+            card.ability["played_this_ante"] = True
+        gs["blind"].chips = 1
+
+        step(gs, PlayHand(card_indices=(0, 1, 2, 3, 4)))
+
+        assert gs["round_resets"]["ante"] == 2
+        assert all(
+            "played_this_ante" not in card.ability
+            for card in gs["deck"]
+        )
+
     def test_golden_joker_pays_once_at_cash_out(self):
         gs = self._setup_playing("GOLDEN_CASH_OUT")
         golden = _joker_card("j_golden")
@@ -397,6 +418,40 @@ class TestPackOpening:
         step(gs, PickPackCard(card_index=0))
 
         assert gs["deck"] == [picked, existing]
+        assert gs["phase"] == GamePhase.SHOP
+
+    def test_cryptid_copies_enter_front_when_spectral_pack_closes(self):
+        existing = Card(card_key="D_7")
+        target = Card(card_key="C_6")
+        target.seal = "Red"
+        other = Card(card_key="H_2")
+        cryptid = _make_consumable(
+            "c_cryptid",
+            set_name="Spectral",
+            extra_ability={"extra": 2},
+        )
+        gs = {
+            "phase": GamePhase.PACK_OPENING,
+            "shop_return_phase": GamePhase.SHOP,
+            "pack_cards": [cryptid],
+            "pack_choices_remaining": 1,
+            "pack_hand": [target, other],
+            "hand": [target, other],
+            "deck": [existing],
+            "jokers": [],
+            "used_jokers": {"c_cryptid": True},
+        }
+
+        step(gs, PickPackCard(card_index=0, target_indices=(0,)))
+
+        assert [card.card_key for card in gs["deck"]] == [
+            "C_6",
+            "C_6",
+            "H_2",
+            "C_6",
+            "D_7",
+        ]
+        assert [card.seal for card in gs["deck"][:2]] == ["Red", "Red"]
         assert gs["phase"] == GamePhase.SHOP
 
 
