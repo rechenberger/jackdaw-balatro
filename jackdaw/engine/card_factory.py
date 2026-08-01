@@ -381,9 +381,23 @@ def create_card(
     # 3. Joker modifiers (shop / pack context only)
     # ------------------------------------------------------------------
     if card.ability.get("set") == "Joker" and area in ("shop", "pack"):
-        enable_eternals = gs.get("enable_eternals_in_shop", False)
-        enable_perishables = gs.get("enable_perishables_in_shop", False)
-        enable_rentals = gs.get("enable_rentals_in_shop", False)
+        # Full run states keep stake switches in ``modifiers`` while focused
+        # factory callers historically pass them as flat keys. Support both;
+        # otherwise initialize_run(stake>=4) silently creates unstickered
+        # Jokers even though Balatro rolls Eternal/Perishable/Rental stickers.
+        modifiers = gs.get("modifiers", {})
+        enable_eternals = gs.get(
+            "enable_eternals_in_shop",
+            modifiers.get("enable_eternals_in_shop", False),
+        )
+        enable_perishables = gs.get(
+            "enable_perishables_in_shop",
+            modifiers.get("enable_perishables_in_shop", False),
+        )
+        enable_rentals = gs.get(
+            "enable_rentals_in_shop",
+            modifiers.get("enable_rentals_in_shop", False),
+        )
 
         # -- Eternal / Perishable (shared roll) --
         ep_roll = rng.random(_EP_KEY[area] + str(ante))

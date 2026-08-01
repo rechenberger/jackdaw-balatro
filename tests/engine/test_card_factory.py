@@ -193,6 +193,22 @@ class TestCreateCardEternalPerishable:
                 "both True — should be mutually exclusive"
             )
 
+    def test_stake_switches_are_read_from_full_run_modifiers(self):
+        card = create_card(
+            "Joker",
+            PseudoRandom("S15"),
+            1,
+            forced_key="j_joker",
+            game_state={
+                "modifiers": {
+                    "enable_eternals_in_shop": True,
+                    "enable_perishables_in_shop": True,
+                }
+            },
+        )
+
+        assert card.eternal is True
+
 
 class TestCreateCardRental:
     """Seed 'S15': ep=0.8357, r=0.8849 (>0.7)."""

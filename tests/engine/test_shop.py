@@ -180,6 +180,20 @@ class TestPopulateShopStructure:
         result = populate_shop(PseudoRandom("PS_STRUCT"), 1, _base_gs())
         assert set(result.keys()) == {"jokers", "voucher", "boosters"}
 
+    def test_planet_offer_does_not_consume_black_hole_roll(self):
+        rng, gs = _fresh_gs(
+            joker_rate=0,
+            tarot_rate=0,
+            planet_rate=1,
+            spectral_rate=0,
+        )
+        gs["shop"]["joker_max"] = 1
+
+        result = populate_shop(rng, 6, gs)
+
+        assert result["jokers"][0].ability["set"] == "Planet"
+        assert "soul_Planet6" not in rng.state
+
     def test_default_two_joker_slots(self):
         result = populate_shop(PseudoRandom("PS_DEF"), 1, _base_gs())
         assert len(result["jokers"]) == 2

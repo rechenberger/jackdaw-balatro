@@ -410,6 +410,10 @@ def populate_shop(
             ante,
             area="shop",
             append=_SHOP_APPEND,
+            # SMODS.create_shop_card leaves ``soulable`` unset. Soul and
+            # Black Hole rolls belong to booster cards, not ordinary shop
+            # Tarot/Planet/Spectral offers.
+            soulable=False,
             game_state=gs,
         )
         jokers.append(card)

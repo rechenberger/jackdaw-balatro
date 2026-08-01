@@ -1561,7 +1561,11 @@ def _round_won(gs: dict[str, Any]) -> None:
     # Dollar-bonus jokers are rows on Balatro's cash-out screen.  Their
     # payout belongs in ``round_earnings`` below and is applied by
     # ``_handle_cash_out``; applying it here would both expose the money too
-    # early during ROUND_EVAL and pay it twice at cash-out.
+    # early during ROUND_EVAL and pay it twice at cash-out.  Do not reuse the
+    # dollar total calculated by ``on_end_of_round``: Steamodded processes
+    # Perishable stickers in the end-of-round context before it builds the
+    # later ``calc_dollar_bonus`` rows.  A Joker expiring this round must
+    # therefore already be debuffed for that calculation.
     # Remove self-destructed jokers (Popcorn, Turtle Bean, etc.)
     for removed_joker in eor.get("jokers_removed", []):
         if removed_joker in jokers:
@@ -1571,6 +1575,10 @@ def _round_won(gs: dict[str, Any]) -> None:
     # 2. Process perishable/rental
     # ------------------------------------------------------------------
     process_round_end_cards(jokers, gs)
+
+    from jackdaw.engine.jokers import calc_dollar_bonus
+
+    joker_dollars = sum(calc_dollar_bonus(joker, game_snap) for joker in jokers)
 
     # ------------------------------------------------------------------
     # 3. Gold Seal: +$3 per held card with Gold Seal in hand
@@ -1700,7 +1708,7 @@ def _round_won(gs: dict[str, Any]) -> None:
         jokers=jokers,
         game_state=gs,
         rng=rng,
-        joker_dollars=eor.get("dollars_earned", 0),
+        joker_dollars=joker_dollars,
     )
     gs["round_earnings"] = earnings
 

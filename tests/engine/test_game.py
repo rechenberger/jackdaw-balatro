@@ -182,6 +182,21 @@ class TestPlayHand:
 
         assert gs["dollars"] == expected
 
+    def test_expiring_perishable_golden_joker_does_not_pay(self):
+        gs = self._setup_playing("PERISHABLE_GOLDEN_CASH_OUT")
+        golden = _joker_card("j_golden", perishable=True, perish_tally=1)
+        golden.ability.update(
+            {"extra": 4, "perishable": True, "perish_tally": 1}
+        )
+        gs["jokers"].append(golden)
+        gs["blind"].chips = 1
+
+        step(gs, PlayHand(card_indices=(0, 1, 2, 3, 4)))
+
+        assert golden.debuff is True
+        assert golden.perish_tally == 0
+        assert gs["round_earnings"].joker_dollars == 0
+
     def test_game_over_when_no_hands_and_not_beaten(self):
         gs = self._setup_playing()
         gs["current_round"]["hands_left"] = 1
