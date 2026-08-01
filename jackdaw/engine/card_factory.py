@@ -360,6 +360,8 @@ def create_card(
             playing_card_count=gs.get("playing_card_count", 52),
             played_hand_types=gs.get("played_hand_types"),
             shop_vouchers=gs.get("shop_vouchers"),
+            discovered=gs.get("discovered"),
+            profile_unlocked=gs.get("profile_unlocked"),
         )
 
     # ------------------------------------------------------------------

@@ -118,6 +118,33 @@ def _require_phase(gs: dict[str, Any], *phases: GamePhase) -> GamePhase:
     return phase
 
 
+def _forget_removed_cards(gs: dict[str, Any], cards: list[Any]) -> None:
+    """Mirror ``Card:remove`` cleanup of ``G.GAME.used_jokers``.
+
+    Balatro registers a center while its Card object exists, including shop
+    offers and booster contents.  Removing an unbought/unpicked card clears
+    the key again unless another live Card with the same center remains.
+    """
+    removed_ids = {id(card) for card in cards}
+    removed_keys = {
+        str(getattr(card, "center_key", ""))
+        for card in cards
+        if getattr(card, "center_key", "")
+    }
+    if not removed_keys:
+        return
+    surviving_keys: set[str] = set()
+    for area in ("jokers", "consumables", "shop_cards", "shop_vouchers", "pack_cards"):
+        for card in gs.get(area, []):
+            if id(card) not in removed_ids:
+                key = str(getattr(card, "center_key", ""))
+                if key:
+                    surviving_keys.add(key)
+    used = gs.setdefault("used_jokers", {})
+    for key in removed_keys - surviving_keys:
+        used.pop(key, None)
+
+
 # ---------------------------------------------------------------------------
 # Handlers
 # ---------------------------------------------------------------------------
@@ -506,6 +533,13 @@ def _handle_play_hand(gs: dict[str, Any], indices: tuple[int, ...]) -> dict[str,
         raise IllegalActionError("Cannot play more than 5 cards")
     if any(i < 0 or i >= len(hand) for i in indices):
         raise IllegalActionError("Card index out of range")
+    forced = {
+        i
+        for i, card in enumerate(hand)
+        if bool(getattr(card, "ability", {}).get("forced_selection"))
+    }
+    if not forced.issubset(indices):
+        raise IllegalActionError("Cerulean Bell forced card must be played")
 
     # ------------------------------------------------------------------
     # 2. Move cards from hand to play area
@@ -741,6 +775,13 @@ def _handle_discard(gs: dict[str, Any], indices: tuple[int, ...]) -> dict[str, A
         raise IllegalActionError("Cannot discard more than 5 cards")
     if any(i < 0 or i >= len(hand) for i in indices):
         raise IllegalActionError("Card index out of range")
+    forced = {
+        i
+        for i, card in enumerate(hand)
+        if bool(getattr(card, "ability", {}).get("forced_selection"))
+    }
+    if not forced.issubset(indices):
+        raise IllegalActionError("Cerulean Bell forced card must be discarded")
 
     # ------------------------------------------------------------------
     # 2. Extract discarded cards in sorted order
@@ -1063,6 +1104,7 @@ def _handle_sell_card(gs: dict[str, Any], area: str, idx: int) -> dict[str, Any]
 
     gs["dollars"] = gs.get("dollars", 0) + card.sell_cost
     cards.pop(idx)
+    _forget_removed_cards(gs, [card])
 
     # Fire selling_card joker context (Campfire +xMult per card sold)
     _fire_shop_joker_context(gs, selling_card=True)
@@ -1120,6 +1162,7 @@ def _handle_use_consumable(
 
     consumables.pop(idx)
     _use_consumable_card(gs, card, targets)
+    _forget_removed_cards(gs, [card])
 
     # Phase does NOT change — returns to whatever it was
     return gs
@@ -1265,6 +1308,7 @@ def _handle_pick_pack_card(
 
         # Fire using_consumeable joker context
         _fire_shop_joker_context(gs, using_consumeable=True)
+        _forget_removed_cards(gs, [card])
 
     elif card_set == "Joker":
         # Buffoon pack: add to joker slots
@@ -1348,6 +1392,15 @@ def _handle_next_round(gs: dict[str, Any]) -> dict[str, Any]:
     # Fire ending_shop joker context (Perkeo)
     mutations = _fire_shop_joker_context(gs, ending_shop=True)
     _apply_shop_mutations(gs, mutations)
+
+    # Unbought offers dissolve when the shop closes. Card:remove clears their
+    # center keys, so they remain eligible in later shops.
+    _forget_removed_cards(
+        gs,
+        list(gs.get("shop_cards", []))
+        + list(gs.get("shop_vouchers", []))
+        + list(gs.get("shop_boosters", [])),
+    )
 
     # Clear shop areas
     gs["shop_cards"] = []
@@ -2272,6 +2325,8 @@ def _reroll_shop_cards(gs: dict[str, Any]) -> None:
     ante = gs.get("round_resets", {}).get("ante", 1)
     shop_joker_max: int = gs.get("shop", {}).get("joker_max", 2)
 
+    _forget_removed_cards(gs, list(gs.get("shop_cards", [])))
+
     new_cards = []
     for _ in range(shop_joker_max):
         card_type = select_shop_card_type(
@@ -2388,6 +2443,10 @@ def _close_pack(gs: dict[str, Any]) -> None:
     - Fire ``new_blind_choice`` tags (deferred from skip)
     - Restore phase from ``shop_return_phase``
     """
+    # Remaining pack cards dissolve. Selected consumables were forgotten by
+    # their pick handler; selected Jokers/playing cards live in other areas.
+    _forget_removed_cards(gs, list(gs.get("pack_cards", [])))
+
     # Clear pack state
     gs["pack_cards"] = []
     gs["pack_choices_remaining"] = 0

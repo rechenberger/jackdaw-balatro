@@ -10,7 +10,12 @@ import pytest
 from jackdaw.engine.card import Card, reset_sort_id_counter
 from jackdaw.engine.card_area import CardArea
 from jackdaw.engine.card_factory import create_joker
-from jackdaw.engine.data.prototypes import BOOSTERS, CENTER_POOLS, PLANETS
+from jackdaw.engine.data.prototypes import (
+    BOOSTERS,
+    CENTER_POOLS,
+    JOKER_RARITY_POOLS,
+    PLANETS,
+)
 from jackdaw.engine.packs import generate_pack_cards
 from jackdaw.engine.pools import (
     UNAVAILABLE,
@@ -533,6 +538,44 @@ class TestJokerBannedKeys:
         assert "j_joker" not in pool
         assert UNAVAILABLE in pool
         assert len(pool) == 61  # length preserved
+
+
+class TestProfileUnlockFiltering:
+    def test_locked_joker_is_unavailable_for_profile(self):
+        pool, _ = get_current_pool(
+            "Joker",
+            _PoolRNG([]),
+            ante=1,
+            rarity=2,
+            profile_unlocked=set(),
+        )
+        arrowhead_index = JOKER_RARITY_POOLS[2].index("j_arrowhead")
+        assert pool[arrowhead_index] == UNAVAILABLE
+
+    def test_profile_can_unlock_locked_joker(self):
+        pool, _ = get_current_pool(
+            "Joker",
+            _PoolRNG([]),
+            ante=1,
+            rarity=2,
+            profile_unlocked={"j_arrowhead"},
+        )
+        assert "j_arrowhead" in pool
+
+    def test_no_profile_preserves_fully_unlocked_default(self):
+        pool, _ = get_current_pool("Joker", _PoolRNG([]), ante=1, rarity=2)
+        assert "j_arrowhead" in pool
+
+    def test_locked_voucher_respects_profile(self):
+        pool, _ = get_current_pool(
+            "Voucher",
+            _PoolRNG([]),
+            ante=1,
+            used_vouchers={"v_clearance_sale"},
+            profile_unlocked=set(),
+        )
+        liquidation_index = CENTER_POOLS["Voucher"].index("v_liquidation")
+        assert pool[liquidation_index] == UNAVAILABLE
 
 
 class TestJokerEnhancementGate:

@@ -248,6 +248,20 @@ class TestNextRound:
         step(gs, NextRound())
         assert gs["phase"] == GamePhase.BLIND_SELECT
 
+    def test_unbought_shop_centers_leave_used_pool(self):
+        gs = _init_gs()
+        gs["phase"] = GamePhase.SHOP
+        offer = _joker_card("j_madness")
+        held = _joker_card("j_trio")
+        gs["shop_cards"] = [offer]
+        gs["jokers"] = [held]
+        gs["used_jokers"] = {"j_madness": True, "j_trio": True}
+
+        step(gs, NextRound())
+
+        assert "j_madness" not in gs["used_jokers"]
+        assert gs["used_jokers"]["j_trio"] is True
+
 
 # ---------------------------------------------------------------------------
 # SortHand
@@ -261,6 +275,22 @@ class TestSortHand:
         step(gs, SortHand(mode="rank"))
         ids = [c.base.id for c in gs["hand"] if c.base]
         assert ids == sorted(ids)
+
+
+class TestCeruleanBellForcedSelection:
+    def test_play_must_include_forced_card(self):
+        gs = _init_gs("FORCED_PLAY")
+        step(gs, SelectBlind())
+        gs["hand"][0].ability["forced_selection"] = True
+        with pytest.raises(IllegalActionError, match="forced card must be played"):
+            step(gs, PlayHand(card_indices=(1,)))
+
+    def test_discard_must_include_forced_card(self):
+        gs = _init_gs("FORCED_DISCARD")
+        step(gs, SelectBlind())
+        gs["hand"][0].ability["forced_selection"] = True
+        with pytest.raises(IllegalActionError, match="forced card must be discarded"):
+            step(gs, Discard(card_indices=(1,)))
 
 
 # ---------------------------------------------------------------------------
@@ -347,6 +377,7 @@ class TestPackOpening:
         step(gs, SkipPack())
         assert gs["phase"] == GamePhase.SHOP
         assert gs["pack_cards"] == []
+        assert not any(key.startswith("c_") for key in gs["used_jokers"])
 
 
 class TestUseConsumable:

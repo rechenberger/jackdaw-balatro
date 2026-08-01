@@ -386,17 +386,31 @@ def _filter_key(
     if key in banned_keys:
         return UNAVAILABLE
 
-    # --- Unlock check SKIPPED (common_events.lua:1988) ---
-    # Sim assumes a fully-unlocked profile so all items are available.
-    # Rarity 4 (legendary) jokers always bypass per hardcoded Lua rule
-    # (v.unlocked ~= false or v.rarity == 4); see _filter_joker.
-
     # --- Enhanced / Tag: no used_jokers check (separate branches in Lua) ---
     if pool_type == "Enhanced":
         return key
 
     if pool_type == "Tag":
         return _filter_tag(key=key, ante=ante, used_vouchers=used_vouchers, discovered=discovered)
+
+    # --- Profile unlock gate (common_events.lua:1988) ---
+    # Only prototypes with an explicit ``unlocked = false`` are gated.  A
+    # missing value is available in Lua because ``nil ~= false``.  Keep the
+    # historical fully-unlocked behaviour when no profile was supplied.
+    if profile_unlocked is not None:
+        if pool_type == "Joker":
+            proto = JOKERS.get(key)
+            if (
+                proto is not None
+                and proto.unlocked is False
+                and proto.rarity != 4
+                and key not in profile_unlocked
+            ):
+                return UNAVAILABLE
+        elif pool_type == "Voucher":
+            proto = VOUCHERS.get(key)
+            if proto is not None and proto.unlocked is False and key not in profile_unlocked:
+                return UNAVAILABLE
 
     # --- Universal duplicate check (common_events.lua:1987) ---
     # Lua checks G.GAME.used_jokers[v.key] for ALL remaining types
@@ -446,13 +460,6 @@ def _filter_joker(
         return UNAVAILABLE
 
     # Duplicate check now handled universally in _filter_key
-
-    # Unlock check (common_events.lua:1988):
-    # Rarity 4 (legendary) jokers always bypass the unlock gate —
-    # hardcoded Lua rule: (v.unlocked ~= false or v.rarity == 4).
-    # All other items are treated as fully-unlocked (no filtering).
-    if proto.rarity == 4:
-        pass  # always available regardless of unlock state
 
     # no_pool_flag: excluded when flag is True
     if proto.no_pool_flag and pool_flags.get(proto.no_pool_flag):
