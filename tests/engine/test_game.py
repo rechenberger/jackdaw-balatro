@@ -379,6 +379,26 @@ class TestPackOpening:
         assert gs["pack_cards"] == []
         assert not any(key.startswith("c_") for key in gs["used_jokers"])
 
+    def test_standard_pack_pick_enters_front_of_deck(self):
+        existing = Card(card_key="S_A")
+        picked = Card(card_key="C_K")
+        gs = {
+            "phase": GamePhase.PACK_OPENING,
+            "shop_return_phase": GamePhase.SHOP,
+            "pack_cards": [picked],
+            "pack_choices_remaining": 1,
+            "pack_hand": [],
+            "hand": [],
+            "deck": [existing],
+            "jokers": [],
+            "used_jokers": {},
+        }
+
+        step(gs, PickPackCard(card_index=0))
+
+        assert gs["deck"] == [picked, existing]
+        assert gs["phase"] == GamePhase.SHOP
+
 
 class TestUseConsumable:
     def test_use_planet_in_shop(self):

@@ -1317,7 +1317,10 @@ def _handle_pick_pack_card(
 
     else:
         # Standard pack: playing card → add to deck
-        gs.setdefault("deck", []).append(card)
+        # ``G.deck:emplace(card)`` inserts at the front of the CardArea.
+        # This ordering is observable before the next shuffle and therefore
+        # affects the deterministic draw sequence.
+        gs.setdefault("deck", []).insert(0, card)
         # Fire playing_card_added joker context (Hologram)
         _fire_shop_joker_context(gs, playing_card_added=True, cards=[card])
 
