@@ -2149,7 +2149,15 @@ def _apply_consumable_result(
         target = ae.get("target")
         edition = ae.get("edition")
         if target and edition:
-            target.edition = edition
+            target.set_edition(edition)
+            target.set_cost(
+                inflation=gs.get("inflation", 0),
+                discount_percent=gs.get("discount_percent", 0),
+                ante=gs.get("round_resets", {}).get("ante", 1),
+                booster_ante_scaling=gs.get("booster_ante_scaling", False),
+                has_astronomer=gs.get("has_astronomer", False),
+                is_couponed=bool(target.ability.get("couponed")),
+            )
 
     # m. Destroy jokers (Ankh: destroy all except one)
     if getattr(result, "destroy_jokers", None):
@@ -2312,6 +2320,14 @@ def _fire_shop_tags(gs: dict[str, Any], rerolled: bool) -> None:
             edition = {str(result.force_edition): True}
             if hasattr(target, "set_edition"):
                 target.set_edition(edition)
+                target.set_cost(
+                    inflation=gs.get("inflation", 0),
+                    discount_percent=gs.get("discount_percent", 0),
+                    ante=gs.get("round_resets", {}).get("ante", 1),
+                    booster_ante_scaling=gs.get("booster_ante_scaling", False),
+                    has_astronomer=gs.get("has_astronomer", False),
+                    is_couponed=bool(target.ability.get("couponed")),
+                )
             else:
                 target.edition = edition
             target.cost = 0  # vanilla: tag-edition shop jokers are free

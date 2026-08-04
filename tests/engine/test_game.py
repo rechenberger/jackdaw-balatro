@@ -483,6 +483,27 @@ class TestUseConsumable:
         step(gs, UseConsumable(card_index=0))
         assert hl[HandType.PAIR].level == level_before + 1
 
+    def test_ectoplasm_reprices_joker_before_temperance(self):
+        from jackdaw.engine.card_factory import create_consumable, create_joker
+
+        gs = _setup_shop("EDITION_COST_TEST")
+        hologram = create_joker("j_hologram")
+        hologram.set_cost()
+        assert (hologram.cost, hologram.sell_cost) == (7, 3)
+        gs["jokers"] = [hologram]
+        gs["consumables"] = [create_consumable("c_ectoplasm")]
+
+        step(gs, UseConsumable(card_index=0))
+
+        assert hologram.edition is not None
+        assert hologram.edition.get("negative") is True
+        assert (hologram.cost, hologram.sell_cost) == (12, 6)
+
+        dollars_before = gs["dollars"]
+        gs["consumables"] = [create_consumable("c_temperance")]
+        step(gs, UseConsumable(card_index=0))
+        assert gs["dollars"] == dollars_before + 6
+
 
 class TestFullAnteProgression:
     def test_full_ante_cycle(self):
